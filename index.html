@@ -1,0 +1,1493 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>3-Stufen-Quiz (Führerschein-Style)</title>
+  <style>
+    :root{
+      --fs: 13px; /* alles Schriftgröße 13 */
+      --bg: #0b1020;
+      --card: #121a33;
+      --muted: #9fb0ff;
+      --text: #eef1ff;
+      --good: #39d98a;
+      --bad: #ff5c7a;
+      --accent: #7c9cff;
+      --border: rgba(255,255,255,.12);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      font-size: var(--fs);
+      background: radial-gradient(1200px 700px at 20% 10%, #17224d 0%, var(--bg) 60%);
+      color: var(--text);
+      padding: 18px;
+    }
+    .wrap{max-width: 980px; margin: 0 auto;}
+    h1{font-size: calc(var(--fs) * 1.6); margin: 0 0 10px;}
+    p{margin: 6px 0; color: rgba(238,241,255,.9)}
+    .grid{
+      display:grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap: 14px;
+    }
+    @media (max-width: 860px){
+      .grid{grid-template-columns: 1fr;}
+    }
+    .card{
+      background: rgba(18,26,51,.92);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 14px 40px rgba(0,0,0,.35);
+    }
+    .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+    .btn{
+      font-size: var(--fs);
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      cursor:pointer;
+      user-select:none;
+    }
+    .btn:hover{background: rgba(255,255,255,.10)}
+    .btn.primary{
+      background: rgba(124,156,255,.22);
+      border-color: rgba(124,156,255,.5);
+    }
+    .btn.danger{
+      background: rgba(255,92,122,.18);
+      border-color: rgba(255,92,122,.45);
+    }
+    .btn:disabled{opacity:.65; cursor:not-allowed}
+    .pill{
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,.05);
+      color: rgba(238,241,255,.95);
+      font-size: var(--fs);
+    }
+    .pill strong{color: var(--accent)}
+    .question{
+      font-size: calc(var(--fs) * 1.15);
+      line-height: 1.35;
+      margin: 10px 0 10px;
+    }
+    .answers{
+      display:grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    /* .answer wird jetzt als <label> genutzt */
+    .answer{
+      text-align:left;
+      width:100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,.05);
+      color: var(--text);
+      cursor:pointer;
+      font-size: var(--fs);
+    }
+    .answer:hover{background: rgba(255,255,255,.09)}
+    .answer.good{
+      border-color: rgba(57,217,138,.6);
+      background: rgba(57,217,138,.12);
+    }
+    .answer.bad{
+      border-color: rgba(255,92,122,.65);
+      background: rgba(255,92,122,.14);
+    }
+    .muted{color: rgba(238,241,255,.75)}
+    .divider{height:1px;background:var(--border); margin: 12px 0;}
+    .small{font-size: calc(var(--fs) * .95); color: rgba(238,241,255,.75)}
+    code{font-size: var(--fs); color: #d7ddff}
+    .kpi{
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .kpi .box{
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      background: rgba(255,255,255,.04);
+    }
+    .box .n{font-size: calc(var(--fs) * 1.3); font-weight: 700}
+    .box .t{color: rgba(238,241,255,.78)}
+    .notice{
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px dashed rgba(124,156,255,.55);
+      background: rgba(124,156,255,.10);
+      color: rgba(238,241,255,.92);
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>3-Stufen-Quiz</h1>
+  <p class="muted">
+    Regeln: Richtig → Stufe 3→2→1. Falsch → 1→2, 2→3, 3 bleibt 3. Pro Modus kommen nur Fragen dieser Stufe.
+  </p>
+
+  <div class="grid">
+    <div class="card">
+      <div class="row">
+        <span class="pill">Aktiver Modus: <strong id="activeStageLabel">–</strong></span>
+        <span class="pill">Fragen in Modus: <strong id="poolCount">0</strong></span>
+        <span class="pill">Gesamt: <strong id="totalCount">0</strong></span>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="row">
+        <button class="btn primary" id="btnStage3">Stufe 3 üben</button>
+        <button class="btn primary" id="btnStage2">Stufe 2 üben</button>
+        <button class="btn primary" id="btnStage1">Stufe 1 üben</button>
+        <button class="btn" id="btnNext">Nächste Frage</button>
+      </div>
+
+      <div id="quizArea" style="margin-top:12px;">
+        <div class="notice">
+          Wähle oben eine Stufe (3/2/1), um zu starten.
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <strong>Status</strong>
+        <button class="btn danger" id="btnReset">Alles zurücksetzen</button>
+      </div>
+
+      <div class="kpi">
+        <div class="box">
+          <div class="n" id="countS3">0</div>
+          <div class="t">in Stufe 3</div>
+        </div>
+        <div class="box">
+          <div class="n" id="countS2">0</div>
+          <div class="t">in Stufe 2</div>
+        </div>
+        <div class="box">
+          <div class="n" id="countS1">0</div>
+          <div class="t">in Stufe 1</div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="small">
+        <div><strong>Fragen bearbeiten:</strong> im Array <code>QUESTIONS</code> im Script.</div>
+        <div class="divider"></div>
+        <div><strong>Speicherung:</strong> automatisch im Browser (localStorage).</div>
+        <div class="divider"></div>
+        <div><strong>Tipp:</strong> Jede Frage braucht eine eindeutige <code>id</code>.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  /************************************************************
+   * 1) HIER EDITIERST DU DEINE FRAGEN
+   * - id muss eindeutig sein
+   * - correct ist ein Array der richtigen Indizes in "options"
+   ************************************************************/
+// Voll ausgeschriebenes QUESTIONS-Array (✅ = richtige Antwort(en))
+// Hinweis: Indizes beginnen bei 0 (erste Option = 0)
+
+
+
+
+
+
+
+
+
+
+
+// Einfach dieses QUESTIONS-Array in dein bestehendes Quiz einfügen/ersetzen.
+// ✅ Antworten wurden als correct-Indizes hinterlegt: A=0, B=1, C=2, D=3
+
+const QUESTIONS = [
+  {
+    id: "wlan_security_design",
+    text: "1. Zählen Sie Sicherheitsmaßnahmen im WLAN auf und reihen Sie diese nach ihrer Wirksamkeit. Welchen Einfluss haben Sicherheitsmechanismen auf das WLAN-Design?",
+    options: [
+      "WPA2/WPA3-Enterprise mit 802.1X-Authentifizierung bietet hohe Sicherheit und beeinflusst das Design stark",
+      "SSID-Broadcast deaktivieren ist eine sehr starke Sicherheitsmaßnahme",
+      "MAC-Adressfilterung bietet nur geringe Sicherheit und kaum Design-Einfluss",
+      "Einsatz von Verschlüsselung erhöht den Planungsaufwand (RADIUS, Zertifikate, Clients)"
+    ],
+    correct: [0, 2, 3]
+  },
+  {
+    id: "leaf_spine_architecture",
+    text: "2. Was versteht man unter der Leaf-Spine-Architektur und wo wird sie eingesetzt?",
+    options: [
+      "Hierarchische Architektur für Rechenzentren mit geringer Latenz",
+      "Wird hauptsächlich in kleinen SOHO-Netzwerken verwendet",
+      "Jeder Leaf ist mit allen Spine-Switches verbunden",
+      "Sie ist notwendig für hohe Ost-West-Traffic-Lasten im Datacenter"
+    ],
+    correct: [0, 2, 3]
+  },
+  {
+    id: "vlan_trunk_buildings",
+    text: "3. Was ist die Funktion eines VLAN-Trunks und welcher Vorteil ergibt sich bei Gebäudeverbindungen?",
+    options: [
+      "Trunks transportieren mehrere VLANs über eine Leitung mittels 802.1Q-Tagging",
+      "Der VLAN-Tag wird im IP-Header gespeichert",
+      "VLAN-Information wird im Ethernet-Frame ergänzt (Tag)",
+      "Trunks reduzieren die Anzahl physischer Verbindungen zwischen Gebäuden"
+    ],
+    correct: [0, 2, 3]
+  },
+  {
+    id: "mpls_and_alternative",
+    text: "4. Was ist MPLS und welche Alternative gibt es?",
+    options: [
+      "MPLS ist ein paketvermittelndes Verfahren auf Basis von Labels",
+      "MPLS wird nur innerhalb eines lokalen LANs eingesetzt",
+      "Eine Alternative ist VPN über IPsec, meist günstiger, aber ohne QoS-Garantie",
+      "MPLS entscheidet den Pfad anhand der Ziel-IP-Adresse"
+    ],
+    correct: [0, 2]
+  },
+  {
+    id: "l3_switch",
+    text: "5. Was beschreibt ein L3-Switch?",
+    options: [
+      "Ein Switch, der ausschließlich auf MAC-Adressen basiert",
+      "Ein Switch mit Routing-Funktionalität (Layer 3)",
+      "Kann VLANs miteinander routen (Inter-VLAN-Routing)",
+      "Wird nur im Access-Layer eingesetzt"
+    ],
+    correct: [1, 2]
+  },
+  {
+    id: "acl_management_access",
+    text: "6. ACL für Management-Zugriff – welche Aussagen sind korrekt?",
+    options: [
+      "ACLs können verwendet werden, um Management-Zugriffe zu beschränken",
+      "Die ACL wird üblicherweise auf dem Management-Interface oder VTY-Lines angewendet",
+      "ACLs können keine IP-Adressen filtern",
+      "Nur die 4 Admin-PCs erhalten explizit „permit“, alles andere wird implizit blockiert"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "interfaces_vs_subinterfaces_routing",
+    text: "7. Physikalische Interfaces vs. Subinterfaces – Routing",
+    options: [
+      "Subinterfaces erlauben mehrere IP-Netze auf einem physischen Interface",
+      "Subinterfaces werden häufig mit VLAN-Tagging (802.1Q) genutzt",
+      "Physikalische Interfaces sind immer flexibler als Subinterfaces",
+      "Subinterfaces reduzieren den Hardwarebedarf am Router"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "show_spanning_tree_port_states",
+    text: "8. Aussagen zu „show spanning-tree“ und Port-Status",
+    options: [
+      "Der Befehl zeigt Root-Bridge, Port-Rollen und Kosten an",
+      "Bei RSTP existiert kein Listening-State mehr",
+      "Ein Port im Status „Blocking“ wechselt direkt zu „Forwarding“",
+      "Fa0/1 kann bei RSTP nicht in „Listening“ wechseln"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "lan_design_importance",
+    text: "9. Was versteht man unter LAN-Design und warum ist es wichtig?",
+    options: [
+      "LAN-Design beschreibt die strukturierte Planung eines Netzwerks",
+      "LAN-Design ist nur für sehr große Netzwerke relevant",
+      "Es verbessert Skalierbarkeit, Performance und Fehlertoleranz",
+      "LAN-Design beschäftigt sich ausschließlich mit IP-Adressierung"
+    ],
+    correct: [0, 2]
+  },
+  {
+    id: "nat_statements",
+    text: "10. Aussagen zu NAT",
+    options: [
+      "NAT ist notwendig, um private IP-Adressen ins Internet zu übersetzen",
+      "NAT ist ein Sicherheitsfeature und ersetzt eine Firewall vollständig",
+      "Eine gültige NAT-Konfiguration definiert Inside- und Outside-Interfaces",
+      "NAT ermöglicht Adressersparnis durch Overload (PAT)"
+    ],
+    correct: [0, 2, 3]
+  },
+  {
+    id: "nt2_11_wireless_pros_cons",
+    text: "11. Vor- und Nachteile der Drahtlostechnologie",
+    options: [
+      "Vorteil: Hohe Mobilität und Flexibilität",
+      "Vorteil: Immer höhere Bandbreite als kabelgebundene Netze",
+      "Nachteil: Störanfälligkeit und begrenzte Reichweite",
+      "Nachteil: Erhöhter Sicherheitsaufwand"
+    ],
+    correct: [0, 2, 3]
+  },
+  {
+    id: "nt2_12_broadcast_domain",
+    text: "12. Was ist eine Broadcast-Domain?",
+    options: [
+      "Bereich, in dem Broadcast-Frames an alle Teilnehmer gesendet werden",
+      "Wird durch Router oder VLANs begrenzt",
+      "Switches begrenzen Broadcast-Domains automatisch",
+      "Broadcasts werden niemals über VLAN-Grenzen hinweg gesendet"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_13_show_spanning_tree",
+    text: "13. Aussagen zu „show spanning-tree“",
+    options: [
+      "Zeigt den aktuell aktiven Spanning-Tree-Root-Switch",
+      "Zeigt den nächsten Port-Status (z. B. Learning → Forwarding)",
+      "Hat keinen Einfluss auf Redundanz",
+      "Ist nur bei RSTP verfügbar"
+    ],
+    correct: [0]
+  },
+  {
+    id: "nt2_14_lan_design",
+    text: "14. Gründe für LAN-Design",
+    options: [
+      "Skalierbarkeit und Zukunftssicherheit",
+      "Vereinfachte Fehlersuche und Wartung",
+      "Reduktion von Broadcast-Traffic",
+      "LAN-Design ist nur ein theoretisches Konzept ohne Praxisbezug"
+    ],
+    correct: [0, 1, 2]
+  },
+  {
+    id: "nt2_15_vlan_security",
+    text: "15. Welche Technologie reduziert Kosten und erhöht Sicherheit im Switching?",
+    options: [
+      "VLANs zur logischen Segmentierung",
+      "Trunk-Ports zur Zusammenfassung mehrerer VLANs",
+      "Broadcasts über alle Switches weiterleiten",
+      "Trennung von Netzen ohne zusätzliche Hardware"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_16_wlan_planning",
+    text: "16. Worauf achten Sie bei der WLAN-Planung besonders?",
+    options: [
+      "Anzahl der Clients und Bandbreitenbedarf",
+      "Kanalplanung und Interferenzen",
+      "Farbe der Access Points",
+      "Sicherheitsanforderungen (Authentifizierung, Verschlüsselung)"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_17_branch_connection",
+    text: "17. Typische Szenarien für Filialanbindung",
+    options: [
+      "Site-to-Site-VPN über Internet",
+      "MPLS-Verbindungen mit QoS-Garantien",
+      "Direkte Layer-2-Verbindung über Switches",
+      "DSL mit IPsec-Tunnel"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_18_mpls_efficiency",
+    text: "18. Warum ist MPLS effizient?",
+    options: [
+      "Weiterleitung anhand von Labels statt IP-Routing-Tabellen",
+      "Pfadentscheidung erfolgt nur am Ingress-Router",
+      "MPLS ist langsamer als klassisches Routing",
+      "Unterstützt QoS und Traffic Engineering"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_19_ipsec_modes",
+    text: "19. IPsec-Modi",
+    options: [
+      "Transport-Modus (nur Payload geschützt)",
+      "Tunnel-Modus (gesamtes IP-Paket gekapselt)",
+      "Broadcast-Modus",
+      "Unterschiede liegen im Schutzumfang und Einsatzgebiet"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_20_leaf_spine",
+    text: "20. Leaf-Spine im Rechenzentrum",
+    options: [
+      "Reduziert Latenz durch gleichlange Pfade",
+      "Unterstützt hohe Ost-West-Kommunikation",
+      "Wird mit STP realisiert",
+      "Nutzt ECMP (Equal Cost Multi Path)"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_21_apt",
+    text: "21. Advanced Persistent Threat (APT)",
+    options: [
+      "Langfristiger, gezielter Angriff auf Unternehmen",
+      "Ein spontaner DDoS-Angriff",
+      "Oft schwer zu erkennen und sehr gefährlich",
+      "Betrifft nur kleine Netzwerke"
+    ],
+    correct: [0, 2]
+  },
+  {
+    id: "nt2_22_block_design",
+    text: "22. Blockbildung im Netzwerk & gerouteter Core",
+    options: [
+      "Trennung in Access-, Distribution- und Core-Layer",
+      "Erhöht Übersichtlichkeit und Stabilität",
+      "Gerouteter Core reduziert Broadcasts und erhöht Performance",
+      "Blockbildung verhindert jegliche Redundanz"
+    ],
+    correct: [0, 1, 2]
+  },
+  {
+    id: "nt2_23_acl_nat",
+    text: "23. Aussagen zu Router-Konfiguration (ACL/NAT)",
+    options: [
+      "ACLs filtern Traffic basierend auf IP, Port und Protokoll",
+      "NAT inside/outside definiert Übersetzungsrichtung",
+      "ACLs können auch für Management-Zugriff genutzt werden",
+      "Die Konfiguration ist unabhängig vom Interface"
+    ],
+    correct: [0, 1, 2]
+  },
+  {
+    id: "nt2_24_wlan_auth",
+    text: "24. Authentifizierung in großen WLANs",
+    options: [
+      "WPA2/WPA3-Enterprise mit 802.1X",
+      "Zentrale Authentifizierung über RADIUS-Server",
+      "Pre-Shared Keys für alle Benutzer",
+      "Benutzer- und gerätebasierte Authentifizierung möglich"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_25_root_bridge",
+    text: "25. Wo sollte die Root-Bridge sein und warum?",
+    options: [
+      "Im Core- oder Distribution-Layer",
+      "Zufällig im Netzwerk verteilt",
+      "Auf einem leistungsstarken, zentralen Switch",
+      "Immer auf dem Access-Switch mit den meisten Clients"
+    ],
+    correct: [0, 2]
+  },
+  {
+    id: "nt2_26_access_trunk",
+    text: "26. Access- und Trunk-Ports – Verkabelung",
+    options: [
+      "Access-Ports gehören zu genau einem VLAN",
+      "Trunk-Ports transportieren mehrere VLANs",
+      "Alle Ports sollten Trunks sein",
+      "Gute Segmentierung erhöht Performance und Sicherheit"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_27_wireless_buildings",
+    text: "1. Zwei Gebäude drahtlos verbinden – Konfiguration & Standard",
+    options: [
+      "Konfiguration als Point-to-Point-Bridge mit Richtfunk-APs",
+      "Einsatz von normalen Access Points im Client-Modus",
+      "Verwendung eines WLAN-Standards wie IEEE 802.11ac oder 802.11n",
+      "Begründung: Hohe Reichweite, stabile Verbindung, gezielte Ausrichtung der Antennen"
+    ],
+    correct: [0, 2, 3]
+  },
+  {
+    id: "nt2_28_acl_rdp",
+    text: "2. ACL für mehrere Netze (TCP 3389)",
+    options: [
+      "Eine ACL kann mehrere Subnetze mit Wildcard-Masken abdecken",
+      "Die ACL erlaubt TCP Port 3389 (RDP) explizit",
+      "ACLs können keine Portnummern filtern",
+      "Der erlaubte IP-Bereich 0–63 entspricht einer passenden Wildcard-Maske"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_29_access_switch",
+    text: "3. Anforderungen an einen Access-Layer-Switch",
+    options: [
+      "Unterstützung von VLANs und Port-Security",
+      "Hohe Anzahl an WAN-Interfaces",
+      "PoE-Unterstützung für Endgeräte (APs, Telefone)",
+      "Geringe Latenz und ausreichende Portdichte"
+    ],
+    correct: [0, 2, 3]
+  },
+  {
+    id: "nt2_30_nat_steps",
+    text: "4. NAT – Gerät und Konfigurationsschritte",
+    options: [
+      "NAT wird auf Routern oder Firewalls konfiguriert",
+      "NAT kann auf Layer-2-Switches konfiguriert werden",
+      "Inside- und Outside-Interfaces müssen definiert werden",
+      "ACLs werden genutzt, um zu bestimmen, welcher Traffic übersetzt wird"
+    ],
+    correct: [0, 2, 3]
+  },
+  {
+    id: "nt2_31_collision_broadcast",
+    text: "5. Collision Domain vs. Broadcast Domain",
+    options: [
+      "Collision Domains entstehen auf Layer 1/2 bei gemeinsamem Medium",
+      "Broadcast Domains werden durch Router oder VLANs begrenzt",
+      "Switches begrenzen Broadcast Domains automatisch",
+      "Broadcasts werden an alle Hosts innerhalb der Domain gesendet"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_32_site_networking",
+    text: "6. Vernetzung mehrerer Unternehmensstandorte",
+    options: [
+      "Zukauf einer MPLS-Leistung beim Provider",
+      "MPLS ermöglicht QoS und garantierte Bandbreiten",
+      "Einsatz von einfachem Hub-and-Spoke Ethernet",
+      "Alternative wäre Site-to-Site-VPN über Internet"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_33_8021q",
+    text: "7. Ethernet-Frame mit 802.1Q",
+    options: [
+      "802.1Q fügt ein VLAN-Tag in den Ethernet-Header ein",
+      "Das VLAN-Tag enthält VLAN-ID und Prioritätsinformationen",
+      "802.1Q verändert die IP-Adresse",
+      "Trunks transportieren mehrere VLANs über einen Link"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_34_intervlan",
+    text: "8. Topologie mit Router & 2 Switches (Inter-VLAN)",
+    options: [
+      "VLANs werden auf den Switches angelegt",
+      "Subinterfaces mit 802.1Q-Tagging am Router ermöglichen Routing",
+      "Jeder PC benötigt eine eigene physische Router-Schnittstelle",
+      "Default-Gateway der Clients ist das jeweilige Router-Subinterface"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_35_mac_flooding",
+    text: "9. MAC-Adressentabellen-Eintrag gelöscht",
+    options: [
+      "Der Switch flutet den Frame an alle Ports (Flooding)",
+      "Der Frame wird verworfen",
+      "Der Switch fragt per ARP nach der MAC-Adresse",
+      "Die MAC-Adresse wird neu gelernt, wenn eine Antwort kommt"
+    ],
+    correct: [0, 3]
+  },
+  {
+    id: "nt2_36_altn",
+    text: "10. show spanning-tree & ALTN",
+    options: [
+      "Der Befehl zeigt Root-Bridge, Port-Rollen und Zustände",
+      "ALTN steht für „Alternate Port“ (RSTP)",
+      "ALTN-Ports sind Backup-Pfade und blockieren Traffic",
+      "ALTN bedeutet „Active Learning Tree Node“"
+    ],
+    correct: [0, 1, 2]
+  },
+  {
+    id: "nt2_37_acl_usage",
+    text: "11. Weitere Einsatzmöglichkeiten von ACLs",
+    options: [
+      "Zugriffsbeschränkung auf Management-Zugänge (VTY, SNMP)",
+      "NAT-Steuerung (Inside Source List)",
+      "Erhöhung der physikalischen Sicherheit",
+      "QoS-Klassifizierung von Traffic"
+    ],
+    correct: [0, 1]
+  },
+  {
+    id: "nt2_38_iso27001",
+    text: "12. Schwerpunkte der ISO 27001",
+    options: [
+      "Informationssicherheits-Managementsystem (ISMS)",
+      "Risikomanagement und kontinuierliche Verbesserung",
+      "Netzwerkkabel-Zertifizierung",
+      "Regelmäßige Sicherheitsbewertungen"
+    ],
+    correct: [0, 1, 3]
+  },
+{
+    id: "nt2_2018_01_port_security_rogue_ap",
+    text: "1. Port-Security gegen Rogue Access Points",
+    options: [
+      "Begrenzung der erlaubten MAC-Adressen pro Port",
+      "Automatisches Abschalten des Ports bei Verstoß",
+      "Verschlüsselung des WLANs",
+      "Verhindert das Anschließen nicht autorisierter Geräte"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_2018_02_mac_eigenschaften_typen",
+    text: "2. MAC-Adressen – Eigenschaften & Typen",
+    options: [
+      "MAC-Adressen sind 48 Bit lang",
+      "Es gibt Unicast-, Multicast- und Broadcast-MACs",
+      "Die Broadcast-MAC spielt im L2-Segment eine besondere Rolle",
+      "MAC-Adressen werden dynamisch von DHCP vergeben"
+    ],
+    correct: [0, 1, 2]
+  },
+  {
+    id: "nt2_2018_03_rdp_port_forwarding",
+    text: "3. RDP-Port-Forwarding – Problem & Alternative",
+    options: [
+      "RDP über Internet ist ein hohes Sicherheitsrisiko",
+      "Port-Forwarding schützt den Server ausreichend",
+      "Sichere Alternative ist VPN-Zugriff (z. B. IPsec/SSL)",
+      "VPN verschlüsselt die Verbindung vollständig"
+    ],
+    correct: [0, 2, 3]
+  },
+  {
+    id: "nt2_2018_04_vtp",
+    text: "4. VTP – VLAN Trunking Protocol",
+    options: [
+      "VTP verteilt VLAN-Informationen automatisch im Netzwerk",
+      "VTP kennt Server-, Client- und Transparent-Modus",
+      "VTP ersetzt Trunk-Ports",
+      "VTP reduziert Broadcast-Traffic automatisch"
+    ],
+    correct: [0, 1]
+  },
+  {
+    id: "nt2_2018_05_psk_auth",
+    text: "5. PSK-Authentifizierung im WLAN",
+    options: [
+      "Alle Clients nutzen einen gemeinsamen Schlüssel",
+      "PSK ist einfach, aber schlecht skalierbar",
+      "Geeignet für kleine Netze oder Gäste-WLANs",
+      "PSK verwendet immer einen RADIUS-Server"
+    ],
+    correct: [0, 1, 2]
+  },
+  {
+    id: "nt2_2018_06_risikoanalyse",
+    text: "6. Risikoanalyse zur Netzwerksicherheit",
+    options: [
+      "Identifikation von Bedrohungen und Schwachstellen",
+      "Bewertung von Eintrittswahrscheinlichkeit und Schaden",
+      "Ableitung geeigneter Schutzmaßnahmen",
+      "Risikoanalyse verhindert alle Angriffe"
+    ],
+    correct: [0, 1, 2]
+  },
+  {
+    id: "nt2_2018_07_acl_https_ssh_ping",
+    text: "7. ACL für HTTPS, SSH & Ping",
+    options: [
+      "HTTPS (TCP 443) wird explizit erlaubt",
+      "ICMP (Ping) wird explizit blockiert",
+      "Admin-PC erhält SSH-Zugriff auf alle Hosts",
+      "ACLs können keine Protokolle filtern"
+    ],
+    correct: [0, 1, 2]
+  },
+  {
+    id: "nt2_2018_08_funk_vs_infrarot",
+    text: "8. Funk vs. Infrarot",
+    options: [
+      "Funk durchdringt Wände, Infrarot nicht",
+      "Infrarot benötigt Sichtverbindung",
+      "2,4 GHz ist besonders störanfällig (Interferenzen)",
+      "Infrarot ist anfällig für WLAN-Störungen"
+    ],
+    correct: [0, 1, 2]
+  },
+  {
+    id: "nt2_2018_09_mac_table_zweck",
+    text: "9. MAC-Adresstabelle – Zweck & Aussage",
+    options: [
+      "Switch speichert MAC-Adressen zur Weiterleitung von Frames",
+      "Tabelle wird dynamisch durch eingehende Frames gelernt",
+      "Aus der Tabelle kann man aktive Ports und Geräte ableiten",
+      "Die Tabelle speichert IP-Adressen"
+    ],
+    correct: [0, 1, 2]
+  },
+  {
+    id: "nt2_2018_10_two_networks_one_interface",
+    text: "10. Zwei IP-Netze auf einem Router-Interface",
+    options: [
+      "Einsatz von Subinterfaces mit 802.1Q-Tagging",
+      "Mehrere IP-Adressen auf einem Interface ohne Trennung",
+      "Jedes Subinterface hat eine eigene IP-Adresse",
+      "VLANs werden damit logisch getrennt"
+    ],
+    correct: [0, 2, 3]
+  },
+  {
+    id: "nt2_2018_11_app_detection_firewall",
+    text: "11. Application Detection auf Firewalls",
+    options: [
+      "Erkennt Anwendungen unabhängig vom Port",
+      "Nutzt Deep Packet Inspection (DPI)",
+      "Ermöglicht anwendungsbasierte Sicherheitsregeln",
+      "Ersetzt klassische ACLs vollständig"
+    ],
+    correct: [0, 1, 2]
+  },
+  {
+    id: "nt2_2018_12_core_device",
+    text: "12. Netzwerkgerät mit wenigen Interfaces & hoher Bandbreite",
+    options: [
+      "Gerät befindet sich im Core-Layer",
+      "Core-Geräte haben wenige Ports, aber hohe Leistung",
+      "Ein Ausfall ist kritisch, aber Redundanz ist üblich",
+      "Kein Grund zur Panik, wenn Redundanz vorhanden ist"
+    ],
+    correct: [0, 1, 2, 3]
+  },
+
+  // Zusatzblock (1) – WLAN für 153 Clients ...
+  {
+    id: "nt2_2018b_01_wlan_153_clients",
+    text: "1) WLAN für 153 Clients: Service Set, Kanalplanung, Zugriffsverfahren",
+    options: [
+      "ESS (Extended Service Set), weil mehrere APs unter einer SSID viele Clients versorgen können",
+      "IBSS, weil Clients direkt ohne AP kommunizieren",
+      "Kanalplanung: Überlappungsfreie Kanäle nutzen (v. a. 2,4 GHz: 1/6/11)",
+      "Netzzugriffsverfahren ist TDMA"
+    ],
+    correct: [0, 2]
+  },
+  {
+    id: "nt2_2018b_02_management_vlan",
+    text: "2) Management-VLAN: Zweck & Sicherheit",
+    options: [
+      "Management-VLAN dient für Switch-Management (SSH/Telnet/SNMP/Web) getrennt vom User-Traffic",
+      "Management-VLAN ersetzt STP",
+      "Es kann Sicherheit erhöhen, weil Management-Traffic logisch getrennt/isoliert wird",
+      "Es macht das Netz automatisch sicher, ohne ACLs/Firewall"
+    ],
+    correct: [0, 2]
+  },
+  {
+    id: "nt2_2018b_03_switch_performance",
+    text: "3) Leistungsfähigkeit eines Switches: Kriterien",
+    options: [
+      "Switching-Kapazität/Backplane (Throughput)",
+      "Anzahl der VLANs allein ist das wichtigste Leistungsmerkmal",
+      "Paketweiterleitungsrate (pps)",
+      "Farbe des Gehäuses"
+    ],
+    correct: [0, 2]
+  },
+  {
+    id: "nt2_2018b_04_show_vlan",
+    text: "4) show vlan: Welche Infos bekommt man?",
+    options: [
+      "VLAN-ID, VLAN-Name und Status (aktiv/deaktiv)",
+      "Zugeordnete Ports pro VLAN",
+      "Aktuelle Root-Bridge (Spanning Tree)",
+      "NAT-Übersetzungstabelle"
+    ],
+    correct: [0, 1]
+  },
+  {
+    id: "nt2_2018b_05_l3_switch_intervlan",
+    text: "5) L3-Switch: VLAN 23 (172.16.0.0/16) ↔ VLAN 400 (10.1.2.0/25)",
+    options: [
+      "SVIs (Interface vlan 23/400) mit passenden IPs konfigurieren",
+      "IP-Routing auf dem L3-Switch aktivieren (ip routing)",
+      "Trunk deaktivieren, damit Routing funktioniert",
+      "Es reicht nur VLANs zu erstellen, IPs sind nicht nötig"
+    ],
+    correct: [0, 1]
+  },
+  {
+    id: "nt2_2018b_06_root_bridge",
+    text: "6) Root-Bridge: Wer wird’s und wann unvorhersehbar?",
+    options: [
+      "Root wird der Switch mit der niedrigsten Bridge-ID (Priority + MAC)",
+      "Root wird immer der Switch mit den meisten Ports",
+      "Änderung durch Anpassen der STP-Priority möglich",
+      "Unvorhersehbar wird es, wenn beide exakt gleiche Bridge-ID haben (kommt praktisch nicht vor)"
+    ],
+    correct: [0, 2]
+  },
+  {
+    id: "nt2_2018b_07_mpls_trotz_budget",
+    text: "7) MPLS trotz Budget: wann sinnvoll?",
+    options: [
+      "Wenn QoS/SLAs (z. B. für Voice) garantiert werden müssen",
+      "Wenn sichere, private Provider-Vernetzung ohne Internet gewünscht ist",
+      "Wenn man nur 2 Geräte im gleichen Raum verbindet",
+      "Wenn WLAN zu langsam ist"
+    ],
+    correct: [0, 1]
+  },
+  {
+    id: "nt2_2018b_08_port_channel",
+    text: "8) Port-Channel: Funktionsweise & Grenzen",
+    options: [
+      "Bündelt mehrere physische Links zu einem logischen Link (mehr Bandbreite/Redundanz)",
+      "Kann STP-Probleme reduzieren, weil Links als ein Link gesehen werden",
+      "Funktioniert auch, wenn die Links unterschiedliche Geschwindigkeit/Duplex haben",
+      "Kann nicht verwendet werden, wenn die Ports in unterschiedlichen VLAN-Modi inkonsistent sind"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_2018b_09_mac_not_in_table",
+    text: "9) Ziel-MAC nicht in MAC-Table: nächste Schritte",
+    options: [
+      "Switch floodet den Frame im VLAN an alle Ports außer Eingangsport",
+      "Switch verwirft Frame sofort",
+      "Switch lernt die Source-MAC am Eingangsport",
+      "Switch fragt per ARP nach der Ziel-MAC"
+    ],
+    correct: [0, 2]
+  },
+  {
+    id: "nt2_2018b_10_private_to_internet",
+    text: "10) Privates Netz → Internet: Technik & warum",
+    options: [
+      "NAT/PAT ist notwendig",
+      "Variante meist: PAT (Overload), viele Clients teilen eine Public IP",
+      "Nicht nötig, weil private IPs global geroutet werden",
+      "Zweck: Private Adressen sind im Internet nicht routbar, daher Übersetzung nötig"
+    ],
+    correct: [0, 1, 3]
+  },
+
+  // NT2 Hauptklausur (2016/2017)
+  {
+    id: "nt2_2017_01_blockdesign",
+    text: "NT2 Hauptklausur (2016/2017) – 1) Blockdesign: Eckpunkte, Routing zwischen Blöcken, ToR",
+    options: [
+      "Blockdesign teilt Netzwerk in funktionale Blöcke (z. B. Access/Distribution/Core)",
+      "Blöcke nur per Routing verbinden reduziert Broadcast-Domains",
+      "ToR-Switches sitzen typischerweise im Access/Server-Rack-Bereich",
+      "Blockdesign bedeutet: alles im gleichen VLAN"
+    ],
+    correct: [0, 1, 2]
+  },
+  {
+    id: "nt2_2017_02_guest_vlan",
+    text: "NT2 Hauptklausur (2016/2017) – 2) Gäste-VLAN: was & Zuweisung",
+    options: [
+      "VLAN für Gäste, getrennt vom internen Netz",
+      "Zuweisung über Access-Port: switchport mode access + switchport access vlan X",
+      "Gäste-VLAN ist immer VLAN 1",
+      "Gäste-VLAN ist ein Routing-Protokoll"
+    ],
+    correct: [0, 1]
+  },
+  {
+    id: "nt2_2017_03_l3_switch_office",
+    text: "NT2 Hauptklausur (2016/2017) – 3) L3-Switches im Office-Netz: wo & warum",
+    options: [
+      "Typisch im Distribution-Layer für Inter-VLAN-Routing",
+      "Weil sie Routing in Hardware (schnell) machen",
+      "Nur im Access-Layer erlaubt",
+      "Ersetzen Access Points"
+    ],
+    correct: [0, 1]
+  },
+  {
+    id: "nt2_2017_04_destination_nat",
+    text: "NT2 Hauptklausur (2016/2017) – 4) Destination-NAT: Einsatz & warum",
+    options: [
+      "Wird genutzt, um Traffic von außen auf interne Server umzubiegen (Port-Forwarding)",
+      "Ist notwendig, um interne Dienste trotz privater IPs erreichbar zu machen",
+      "D-NAT wird nur für ausgehenden Internetzugang genutzt",
+      "D-NAT verhindert VLAN-Hopping"
+    ],
+    correct: [0, 1]
+  },
+  {
+    id: "nt2_2017_05_acl_https_dns",
+    text: "NT2 Hauptklausur (2016/2017) – 5) ACL: HTTPS auf Server + DNS für alle; Placement + „deny all“",
+    options: [
+      "HTTPS erlauben: TCP 443 von 192.168.10.32/28 auf 172.16.1.10",
+      "DNS erlauben: UDP/TCP 53 zu 172.16.1.128/29 für alle",
+      "ACL platzieren „nah an der Quelle“ ist immer falsch, nur am Ziel erlaubt",
+      "„Kein weiterer Traffic“ durch implizites deny any any am Ende (bzw. explizit ergänzen)"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_2017_06_routing_mpls_vs_ip",
+    text: "NT2 Hauptklausur (2016/2017) – 6) Routing mit vs. ohne MPLS",
+    options: [
+      "MPLS nutzt Labels, Provider kann Pfade/QoS steuern",
+      "Ohne MPLS klassisches IP-Routing Hop-by-Hop",
+      "MPLS funktioniert nur im LAN",
+      "MPLS ersetzt NAT zwingend"
+    ],
+    correct: [0, 1]
+  },
+  {
+    id: "nt2_2017_07_subinterfaces",
+    text: "NT2 Hauptklausur (2016/2017) – 7) Subinterfaces: wann nötig & Rolle von 802.1Q",
+    options: [
+      "Wenn mehrere VLANs über ein physisches Router-Interface laufen sollen",
+      "802.1Q liefert VLAN-Tagging für Trunks/Subinterfaces",
+      "Subinterfaces sind nur für WLAN",
+      "802.1Q ist ein Routing-Protokoll"
+    ],
+    correct: [0, 1]
+  },
+  {
+    id: "nt2_2017_08_l2_redundanz_stp",
+    text: "NT2 Hauptklausur (2016/2017) – 8) L2-Redundanzproblem & Lösung",
+    options: [
+      "L2-Redundanz verursacht Schleifen → Broadcast Storm/MAC Flapping",
+      "Lösung: Spanning Tree blockiert redundante Pfade logisch",
+      "Lösung: ARP deaktivieren",
+      "STP sorgt dafür, dass nur ein aktiver Pfad bleibt, bei Ausfall wird umgeschaltet"
+    ],
+    correct: [0, 1, 3]
+  },
+  {
+    id: "nt2_2017_09_wlan_pros_cons",
+    text: "NT2 Hauptklausur (2016/2017) – 9) 2 Vorteile & 2 Nachteile WLAN",
+    options: [
+      "Vorteil: Mobilität/Flexibilität",
+      "Vorteil: Keine Störungen möglich",
+      "Nachteil: Interferenzen/Shared Medium",
+      "Nachteil: oft höherer Security- und Planungsaufwand"
+    ],
+    correct: [0, 2, 3]
+  },
+  {
+    id: "nt2_2017_10_wlan_planning_steps",
+    text: "NT2 Hauptklausur (2016/2017) – 10) Schritte bei WLAN-Planung/Design",
+    options: [
+      "Site Survey (Abdeckung, Störungen, Dämpfung)",
+      "Kanal- und Leistungsplanung (Co-Channel/Adjacent Channel Interference)",
+      "„Ein AP reicht immer“",
+      "Sicherheitskonzept (WPA2/3-Enterprise, VLANs, Gastzugang)"
+    ],
+    correct: [0, 1, 3]
+  },
+
+  // Letzter Block (angefangen)
+  {
+    id: "nt2_misc_01_default_gateway",
+    text: "1) Welche Aufgabe hat ein Default-Gateway in einem IP-Netzwerk?",
+    options: [
+      "Es verteilt IP-Adressen an Clients",
+      "Es verbindet Hosts innerhalb desselben Subnetzes",
+      "Es leitet Pakete in fremde Netze weiter",
+      "Es ersetzt einen DNS-Server"
+    ],
+    correct: [2]
+  },
+  {
+    id: "nt2_misc_02_vlan_statement",
+    text: "2) Welche Aussage zu VLANs ist korrekt?",
+    options: [
+      "VLANs trennen Netzwerke logisch auf Layer 2",
+      "VLANs verhindern Routing zwischen Netzen vollständig",
+      "VLANs sind nur für WLAN gedacht",
+      "VLANs ersetzen Router vollständig"
+    ],
+    correct: [0]
+  },
+  {
+    id: "nt2_basic_arp",
+    text: "3) Wofür wird das Protokoll ARP verwendet?",
+    options: [
+      "Zur Verschlüsselung von Daten",
+      "Zur Zuordnung von IP-Adresse zu MAC-Adresse",
+      "Zur Auswahl des kürzesten Routing-Pfades",
+      "Zur VLAN-Zuordnung"
+    ],
+    correct: [1]
+  },
+  {
+    id: "nt2_basic_broadcast_domain_router",
+    text: "4) Welche Komponente begrenzt eine Broadcast-Domain?",
+    options: [
+      "Hub",
+      "Switch",
+      "Router",
+      "Repeater"
+    ],
+    correct: [2]
+  },
+  {
+    id: "nt2_basic_throughput",
+    text: "5) Was beschreibt der Begriff „Throughput“ bei Switches?",
+    options: [
+      "Anzahl der konfigurierbaren VLANs",
+      "Maximale Anzahl angeschlossener Clients",
+      "Tatsächlich übertragene Datenmenge pro Zeit",
+      "Länge der Netzwerkkabel"
+    ],
+    correct: [2]
+  },
+  {
+    id: "nt2_basic_stp_statement",
+    text: "6) Welche Aussage zu Spanning Tree (STP/RSTP) ist richtig?",
+    options: [
+      "STP verhindert Routing-Loops",
+      "STP deaktiviert physische Links dauerhaft",
+      "STP verhindert Layer-2-Schleifen im Netzwerk",
+      "STP ersetzt VLANs"
+    ],
+    correct: [2]
+  },
+  {
+    id: "nt2_basic_core_layer",
+    text: "7) Welche Eigenschaft ist typisch für den Core-Layer?",
+    options: [
+      "Viele Access-Ports für Endgeräte",
+      "Hohe Portdichte mit geringer Bandbreite",
+      "Sehr hohe Weiterleitungsgeschwindigkeit und Redundanz",
+      "Authentifizierung von WLAN-Clients"
+    ],
+    correct: [2]
+  },
+  {
+    id: "nt2_basic_pat",
+    text: "8) Welche Aussage zu PAT (Port Address Translation) ist korrekt?",
+    options: [
+      "Jeder Client benötigt eine eigene öffentliche IP",
+      "PAT ist eine Variante von NAT mit Port-Übersetzung",
+      "PAT funktioniert nur im LAN",
+      "PAT ersetzt Routing"
+    ],
+    correct: [1]
+  },
+  {
+    id: "nt2_basic_qos",
+    text: "9) Wozu dient QoS (Quality of Service) in Netzwerken?",
+    options: [
+      "Zur Erhöhung der maximalen Bandbreite",
+      "Zur Priorisierung bestimmter Datenströme (z. B. VoIP)",
+      "Zur Verschlüsselung von Daten",
+      "Zur VLAN-Erstellung"
+    ],
+    correct: [1]
+  },
+  {
+    id: "nt2_basic_wpa3_enterprise",
+    text: "10) Welche Aussage zu WPA3-Enterprise ist korrekt?",
+    options: [
+      "Nutzt einen gemeinsamen Pre-Shared Key",
+      "Wird nur in Heimnetzwerken eingesetzt",
+      "Verwendet 802.1X und einen Authentifizierungsserver",
+      "Funktioniert ohne Verschlüsselung"
+    ],
+    correct: [2]
+  },
+
+  // Block 2 (1–10)
+  {
+    id: "nt2_vlan_why",
+    text: "1) Warum werden VLANs in Netzwerken eingesetzt?",
+    options: [
+      "Um die Übertragungsgeschwindigkeit zu erhöhen",
+      "Um Netzwerke logisch zu segmentieren und Broadcast-Domains zu trennen",
+      "Um Routing überflüssig zu machen",
+      "Um IP-Adressen automatisch zu vergeben"
+    ],
+    correct: [1]
+  },
+  {
+    id: "nt2_stp_task",
+    text: "2) Welche Aufgabe erfüllt das Spanning-Tree-Protokoll (STP)?",
+    options: [
+      "Es beschleunigt das Routing zwischen VLANs",
+      "Es verhindert Layer-2-Schleifen im Netzwerk",
+      "Es verteilt VLAN-Informationen",
+      "Es priorisiert Netzwerkverkehr"
+    ],
+    correct: [1]
+  },
+  {
+    id: "nt2_intervlan_routing",
+    text: "3) Welche Aussage zu Inter-VLAN-Routing ist korrekt?",
+    options: [
+      "Inter-VLAN-Routing ist ohne Router oder L3-Switch nicht möglich",
+      "Inter-VLAN-Routing funktioniert automatisch auf jedem Switch",
+      "VLANs können niemals miteinander kommunizieren",
+      "Inter-VLAN-Routing erfolgt ausschließlich auf Layer 2"
+    ],
+    correct: [0]
+  },
+  {
+    id: "nt2_nat_purpose",
+    text: "4) Wozu dient NAT in Unternehmens- und Heimnetzwerken?",
+    options: [
+      "Zur Verschlüsselung von Netzwerkverkehr",
+      "Zur Reduzierung von Broadcasts",
+      "Zur Übersetzung privater IP-Adressen in öffentliche IP-Adressen",
+      "Zur Authentifizierung von Benutzern"
+    ],
+    correct: [2]
+  },
+  {
+    id: "nt2_mac_table",
+    text: "5) Welche Aussage zur MAC-Adresstabelle eines Switches ist richtig?",
+    options: [
+      "Sie speichert IP-Adressen und Portnummern",
+      "Sie wird manuell konfiguriert",
+      "Sie ordnet MAC-Adressen den Switch-Ports zu",
+      "Sie verhindert ARP-Anfragen"
+    ],
+    correct: [2]
+  },
+  {
+    id: "nt2_access_layer",
+    text: "6) Welche Eigenschaft ist typisch für den Access-Layer?",
+    options: [
+      "Hohe Routing-Leistung und wenige Ports",
+      "Anbindung von Endgeräten wie PCs, Druckern und APs",
+      "MPLS-Weiterleitung",
+      "Zentrale Pfadentscheidung für das gesamte Netzwerk"
+    ],
+    correct: [1]
+  },
+  {
+    id: "nt2_wlan_channel_planning",
+    text: "7) Welche Aussage zu WLAN-Kanalplanung ist korrekt?",
+    options: [
+      "Je mehr Access Points, desto weniger Planung ist nötig",
+      "Überlappende Kanäle führen zu Interferenzen und Performanceverlusten",
+      "Kanalplanung ist nur im 5-GHz-Band relevant",
+      "Kanalplanung beeinflusst die Sicherheit, aber nicht die Leistung"
+    ],
+    correct: [1]
+  },
+  {
+    id: "nt2_enterprise_auth",
+    text: "8) Welche Authentifizierung ist für große Unternehmens-WLANs vorgesehen?",
+    options: [
+      "WPA2-PSK mit einem gemeinsamen Passwort",
+      "Offenes WLAN ohne Verschlüsselung",
+      "WPA2/WPA3-Enterprise mit 802.1X und RADIUS",
+      "MAC-Adressfilterung"
+    ],
+    correct: [2]
+  },
+  {
+    id: "nt2_unknown_dest_mac",
+    text: "9) Was passiert, wenn ein Switch die Ziel-MAC-Adresse eines Frames nicht kennt?",
+    options: [
+      "Der Frame wird verworfen",
+      "Der Switch sendet eine ARP-Anfrage",
+      "Der Frame wird an alle Ports im VLAN geflutet (Flooding)",
+      "Der Switch startet STP neu"
+    ],
+    correct: [2]
+  },
+  {
+    id: "nt2_routed_core_reason",
+    text: "10) Warum ist ein gerouteter Core im Netzwerkdesign sinnvoll?",
+    options: [
+      "Er erhöht die Anzahl der VLANs",
+      "Er reduziert Broadcasts und erhöht Skalierbarkeit und Stabilität",
+      "Er macht Access-Switches überflüssig",
+      "Er ersetzt Firewalls"
+    ],
+    correct: [1]
+  }
+];
+
+
+
+
+
+
+
+
+
+
+
+
+  /************************************************************
+   * 2) LOGIK (3-Stufen-System)
+   ************************************************************/
+  const STORAGE_KEY = "three_stage_quiz_v2_multi";
+
+  /** stageById: { [id]: 1|2|3 } */
+  let stageById = {};
+  let activeStage = null; // 1|2|3
+  let currentQuestion = null; // { q, shuffledKeys }
+
+  const el = (id) => document.getElementById(id);
+
+  function loadState(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        stageById = JSON.parse(raw) || {};
+      }
+    }catch(e){
+      stageById = {};
+    }
+
+    // Initial: alles Stufe 3, wenn nicht vorhanden
+    for(const q of QUESTIONS){
+      if(!(q.id in stageById)) stageById[q.id] = 3;
+    }
+    saveState();
+  }
+
+  function saveState(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stageById));
+  }
+
+  function resetAll(){
+    stageById = {};
+    for(const q of QUESTIONS) stageById[q.id] = 3;
+    saveState();
+    activeStage = null;
+    currentQuestion = null;
+    renderStatus();
+    renderIdle();
+  }
+
+  function countByStage(stage){
+    let c = 0;
+    for(const q of QUESTIONS){
+      if(stageById[q.id] === stage) c++;
+    }
+    return c;
+  }
+
+  function getPool(stage){
+    return QUESTIONS.filter(q => stageById[q.id] === stage);
+  }
+
+  function shuffleArray(arr){
+    const a = arr.slice();
+    for(let i=a.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function pickRandomFrom(arr){
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function renderStatus(){
+    el("countS3").textContent = countByStage(3);
+    el("countS2").textContent = countByStage(2);
+    el("countS1").textContent = countByStage(1);
+
+    el("totalCount").textContent = QUESTIONS.length;
+
+    if(activeStage === null){
+      el("activeStageLabel").textContent = "–";
+      el("poolCount").textContent = "0";
+    }else{
+      el("activeStageLabel").textContent = String(activeStage);
+      el("poolCount").textContent = String(getPool(activeStage).length);
+    }
+  }
+
+  function renderIdle(){
+    const qa = el("quizArea");
+    qa.innerHTML = `
+      <div class="notice">
+        Wähle oben eine Stufe (3/2/1), um zu starten.
+      </div>
+    `;
+  }
+
+  function renderEmptyPool(stage){
+    const qa = el("quizArea");
+    qa.innerHTML = `
+      <div class="notice">
+        In <strong>Stufe ${stage}</strong> sind aktuell <strong>keine</strong> Fragen.
+        <div style="margin-top:8px" class="small">
+          Tipp: Übe eine andere Stufe oder beantworte Fragen, damit welche in diese Stufe wandern.
+        </div>
+      </div>
+    `;
+  }
+
+  function startStage(stage){
+    activeStage = stage;
+    currentQuestion = null;
+    renderStatus();
+    nextQuestion();
+  }
+
+  function nextQuestion(){
+    if(activeStage === null){
+      renderIdle();
+      return;
+    }
+
+    const pool = getPool(activeStage);
+    renderStatus();
+
+    if(pool.length === 0){
+      renderEmptyPool(activeStage);
+      return;
+    }
+
+    const q = pickRandomFrom(pool);
+
+    // Antwortmöglichkeiten mischen
+    const optionKeys = q.options.map((_, idx) => idx);
+    const shuffledKeys = shuffleArray(optionKeys);
+
+    currentQuestion = { q, shuffledKeys };
+    renderQuestion();
+  }
+
+  function renderQuestion(){
+    const { q, shuffledKeys } = currentQuestion;
+    const qa = el("quizArea");
+
+    const answersHtml = shuffledKeys.map((origIdx) => {
+      const text = q.options[origIdx];
+      return `
+        <label class="answer" style="display:flex; gap:10px; align-items:flex-start;">
+          <input type="checkbox" data-origidx="${origIdx}" style="margin-top:2px;">
+          <span>${escapeHtml(text)}</span>
+        </label>
+      `;
+    }).join("");
+
+    const howMany = Array.isArray(q.correct) ? q.correct.length : 1;
+
+    qa.innerHTML = `
+      <div class="pill">Frage-ID: <strong>${q.id}</strong></div>
+      <div class="question">${escapeHtml(q.text)}</div>
+
+      <div class="small muted">Hinweis: Wähle <strong>${howMany}</strong> Antwort(en).</div>
+
+      <div class="answers">${answersHtml}</div>
+
+      <div class="row" style="margin-top:10px;">
+        <button class="btn primary" id="btnCheck">Antwort prüfen</button>
+      </div>
+
+      <div class="divider"></div>
+      <div class="small muted" id="feedback">Wähle eine oder mehrere Antworten und klicke „Antwort prüfen“.</div>
+    `;
+
+    el("btnCheck").addEventListener("click", handleCheckMulti);
+  }
+
+  function handleCheckMulti(){
+    if(!currentQuestion) return;
+
+    // Button deaktivieren, damit man nicht mehrfach "prüft"
+    const btn = document.getElementById("btnCheck");
+    if(btn) btn.disabled = true;
+
+    const { q } = currentQuestion;
+
+    const checkboxes = [...document.querySelectorAll('#quizArea input[type="checkbox"][data-origidx]')];
+    const picked = checkboxes
+      .filter(cb => cb.checked)
+      .map(cb => Number(cb.getAttribute("data-origidx")))
+      .sort((a,b) => a-b);
+
+    const correct = (q.correct || []).slice().sort((a,b) => a-b);
+
+    const isCorrect =
+      picked.length === correct.length &&
+      picked.every((v,i) => v === correct[i]);
+
+    const oldStage = stageById[q.id];
+    let newStage = oldStage;
+
+    if(isCorrect){
+      if(oldStage === 3) newStage = 2;
+      else if(oldStage === 2) newStage = 1;
+      else newStage = 1;
+    }else{
+      if(oldStage === 1) newStage = 2;
+      else if(oldStage === 2) newStage = 3;
+      else newStage = 3; // bleibt in 3
+    }
+
+    stageById[q.id] = newStage;
+    saveState();
+
+    // UI: sperren + markieren
+    checkboxes.forEach(cb => cb.disabled = true);
+
+    const labels = [...document.querySelectorAll("#quizArea label.answer")];
+    labels.forEach(label => {
+      const cb = label.querySelector("input[type='checkbox']");
+      const idx = Number(cb.getAttribute("data-origidx"));
+
+      const isRight = correct.includes(idx);
+      const wasPicked = cb.checked;
+
+      if(isRight) label.classList.add("good");
+      if(wasPicked && !isRight) label.classList.add("bad");
+    });
+
+    const fb = el("feedback");
+    fb.innerHTML = isCorrect
+      ? `✅ Richtig! Stufe: <strong>${oldStage}</strong> → <strong>${newStage}</strong>`
+      : `❌ Falsch. Stufe: <strong>${oldStage}</strong> → <strong>${newStage}</strong>`;
+
+    renderStatus();
+
+    // erst nach "Nächste Frage" weiter
+    currentQuestion = null;
+  }
+
+  function escapeHtml(s){
+    return String(s)
+      .replaceAll("&","&amp;")
+      .replaceAll("<","&lt;")
+      .replaceAll(">","&gt;")
+      .replaceAll('"',"&quot;")
+      .replaceAll("'","&#039;");
+  }
+
+  // Buttons
+  el("btnStage3").addEventListener("click", () => startStage(3));
+  el("btnStage2").addEventListener("click", () => startStage(2));
+  el("btnStage1").addEventListener("click", () => startStage(1));
+  el("btnNext").addEventListener("click", () => nextQuestion());
+  el("btnReset").addEventListener("click", () => {
+    const ok = confirm("Wirklich alles zurücksetzen? Dann sind alle Fragen wieder in Stufe 3.");
+    if(ok) resetAll();
+  });
+
+  // Init
+  loadState();
+  renderStatus();
+  renderIdle();
+</script>
+</body>
+</html>
